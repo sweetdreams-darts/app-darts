@@ -253,7 +253,8 @@ onAuthStateChanged(auth, async (u) => {
   try {
     const yo = await getDoc(doc(db, "users", u.uid));
     const rol = yo.exists() ? yo.data().role : "";
-    if (rol !== "staff" && rol !== "admin") { $("estado").textContent = "Esta página es solo para el personal del bar."; return; }
+    const camarero = rol === "staff" || rol === "admin" || (rol === "player" && yo.data().camarero === true);
+    if (!camarero) { $("estado").textContent = "Esta página es solo para el personal del bar."; return; }
     $("estado").textContent = "";
     $("panel").classList.remove("oculto");
     await cargarPendientes();

@@ -271,15 +271,17 @@ function mostrar(user, ficha) {
   $("tileAdmin").classList.toggle("oculto", ficha.role !== "admin");
   // Universo Dardos (reservas, liga y torneos): de momento, solo para los jugadores oficiales y el administrador
   $("tileDardos").classList.toggle("oculto", ficha.role !== "player" && ficha.role !== "admin");
-  $("tileStaff").classList.toggle("oculto", ficha.role !== "staff" && ficha.role !== "admin");
+  // camarero: el rol de camarero, o un jugador oficial al que el bar le ha añadido también el de camarero
+  const camarero = ficha.role === "staff" || ficha.role === "admin" || (ficha.role === "player" && ficha.camarero === true);
+  $("tileStaff").classList.toggle("oculto", !camarero);
   $("borrar").classList.toggle("oculto", ficha.role === "admin");
   $("boxBorrar").classList.add("oculto");
   $("uNombre").textContent = ficha.nombre;
   $("uEmail").textContent = user.email;
-  $("uRol").textContent = ROLES[ficha.role] || ficha.role;
+  $("uRol").textContent = (ROLES[ficha.role] || ficha.role) + (ficha.role === "player" && ficha.camarero === true ? " · Camarero" : "");
   $("tileCarne").classList.toggle("oculto", !ficha.socio);
   $("tilePuntos").classList.add("oculto");
-  $("tileCaja").classList.toggle("oculto", ficha.role !== "staff" && ficha.role !== "admin");
+  $("tileCaja").classList.toggle("oculto", !camarero);
   $("uSocio").classList.toggle("oculto", !ficha.socio);
   $("uSocio").textContent = "Socio nº " + String(ficha.socioNum || 0).padStart(4, "0");
   mensaje("");

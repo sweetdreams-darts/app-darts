@@ -110,8 +110,8 @@ onAuthStateChanged(auth, async (u) => {
     $("msg").textContent = "";
     $("panel").hidden = false;
     const usuarios = (await getDocs(collection(db, "users"))).docs.map((d) => d.data());
-    const n = (r) => usuarios.filter((x) => x.role === r).length;
-    $("resumen").textContent = usuarios.length + " cuentas: " + n("user") + " clientes, " + n("player") + " jugadores oficiales, " + n("staff") + " camareros y " + usuarios.filter((x) => x.socio).length + " socios.";
+    const n = (r) => usuarios.filter((x) => x.role === r).length, ambos = usuarios.filter((x) => x.role === "player" && x.camarero === true).length;
+    $("resumen").textContent = usuarios.length + " cuentas: " + n("user") + " clientes, " + n("player") + " jugadores oficiales, " + (n("staff") + ambos) + " camareros" + (ambos ? " (" + ambos + " también jugador" + (ambos === 1 ? "" : "es") + ")" : "") + " y " + usuarios.filter((x) => x.socio).length + " socios.";
     try { await asegurarContador(db, usuarios); } catch (e) {}
     const visto = yo.data().vistoNuevosHasta && yo.data().vistoNuevosHasta.toMillis ? yo.data().vistoNuevosHasta.toMillis() : Date.now() - 3 * 86400000;
     const nuevos = usuarios.filter((x) => x.role !== "robot" && x.creado && x.creado.toMillis && x.creado.toMillis() > visto).length;

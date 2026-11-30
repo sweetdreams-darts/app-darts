@@ -111,11 +111,11 @@ function leerTarjeta(caja, alLeer) {
 
 function pintarCamareros() {
   const c = $("camareros"); c.innerHTML = "";
-  const lista = [...usuarios.values()].filter((u) => u.role === "staff" || u.role === "admin").sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+  const lista = [...usuarios.values()].filter((u) => u.role === "staff" || u.role === "admin" || (u.role === "player" && u.camarero === true)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
   if (!lista.length) c.append(el("p", "No hay camareros. Dale el rol de camarero a alguien desde «Usuarios y fichas».", "peq"));
   lista.forEach((u) => {
     const card = el("div", "", "card");
-    card.append(el("strong", u.nombre || "(sin nombre)"), el("small", u.role === "admin" ? "Administrador" : "Camarero"));
+    card.append(el("strong", u.nombre || "(sin nombre)"), el("small", u.role === "admin" ? "Administrador" : u.role === "player" ? "Camarero y jugador oficial" : "Camarero"));
     tarjetas.filter((t) => t.camarero === u.id).forEach((t) => {
       const f = el("div", "", "tarj"), info = el("span", "Tarjeta ••" + t.id.slice(-4) + " · " + (t.usos || 0) + " usos" + (ms(t.ultimoUso) ? " · último: " + cuando(t.ultimoUso) : ""));
       info.append(el("span", t.activa === true ? "activa" : "de baja", "et " + (t.activa === true ? "ok" : "mal")));
