@@ -94,7 +94,7 @@ async function cargar() {
     const t = el("strong", (u.nombre || "").trim() || "Sin nombre"), enlace = el("a", "", "nom");
     enlace.href = "admin-usuarios.html?uid=" + encodeURIComponent(u.id);
     if (u.ms > visto) t.append(el("span", "🆕 nuevo", "et"));
-    t.append(el("span", ROLES[u.role] || u.role || "Cliente", "rol"));
+    t.append(el("span", (ROLES[u.role] || u.role || "Cliente") + (u.role === "player" && u.camarero === true ? " · Personal" : ""), "rol"));
     t.append(" ›");
     enlace.append(t, el("small", (u.email || "sin email") + " · se registró " + cuando(u.ms, ahora) + " · toca para ver su ficha"));
     card.append(enlace);

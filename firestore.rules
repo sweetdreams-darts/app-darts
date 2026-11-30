@@ -17,8 +17,11 @@ service cloud.firestore {
     function esAdmin() {
       return conectado() && tieneFicha() && miRol() == 'admin';
     }
+    // Camarero: el rol «staff», o un jugador oficial al que el administrador le ha añadido también el de camarero
+    // (campo «camarero» de su ficha, que solo puede poner el administrador). Así sigue siendo jugador y capitán.
     function esStaff() {
-      return conectado() && tieneFicha() && miRol() == 'staff';
+      return conectado() && tieneFicha() && (miRol() == 'staff'
+        || (miRol() == 'player' && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('camarero', false) == true));
     }
     // Ficha protegida de cada cuenta (alta, bloqueo, número de socio). La persona no la puede borrar ni cambiar,
     // así que borrar su ficha de «users» ya no sirve para saltarse un bloqueo ni para volver a hacerse socio.

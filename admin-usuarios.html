@@ -18,7 +18,9 @@ button:disabled{opacity:.5}
 .persona strong::after{content:" ›";opacity:.6}
 .tag{display:inline-block;margin:6px 6px 0 0;padding:2px 10px;border-radius:999px;background:#ffd166;color:#14213d;font-weight:700;font-size:.8rem}
 .tag.mal{background:#ff8787}.tag.uni{background:#5dff9a}.tag.gris{background:#3d5380;color:#f1faee}
-.roles{display:flex;gap:6px}
+.roles{display:flex;flex-wrap:wrap;gap:6px}
+.roles button{flex:1}
+.roles button.extra{flex-basis:100%}
 .roles button{margin-top:8px;padding:10px 4px;font-size:.88rem}
 .roles button.on{background:#ffd166;color:#14213d;border-color:#ffd166}
 .dato{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:.92rem}
@@ -129,24 +131,38 @@ function textoOrigen(o) {
 // ¿Pasa el filtro y la búsqueda?
 function pasa(u, perfil, filtro, texto, ahora) {
   if (filtro === "nuevos" && !(ms(u.creado) > ahora - 7 * 864e5)) return false;
-  if (["user", "player", "staff"].includes(filtro) && u.role !== filtro) return false;
+  if (["user", "player"].includes(filtro) && u.role !== filtro) return false;
+  if (filtro === "staff" && !esCamareroExtra(u) && u.role !== "staff") return false;
   if (filtro === "socio" && u.socio !== true) return false;
   if (filtro === "uni" && !(perfil && perfil.universitario === true)) return false;
   if (filtro === "bloqueado" && u.bloqueado !== true) return false;
   const t = String(texto || "").trim().toLowerCase();
   return !t || ((u.nombre || "") + " " + (u.email || "")).toLowerCase().includes(t);
 }
+// Jugador oficial al que el administrador le ha añadido también el rol de camarero
+const esCamareroExtra = (u) => u.role === "player" && u.camarero === true;
+function nombreRol(u) {
+  return (ROLES[u.role] || u.role || "Cliente") + (esCamareroExtra(u) ? " + camarero" : "");
+}
 function confirmarRol(u, nuevo) {
+  if (nuevo === "staff" && u.role === "player")
+    return "¿Hacer solo camarero a " + u.nombre + "? Dejará de ser jugador oficial: perderá la Zona Liga y las reservas (y no podrá entrar a sus equipos como capitán).\n\nSi quieres que siga siendo jugador, cancela y usa «Añadir también el rol de camarero».";
   if (nuevo === "staff") return "¿Hacer camarero a " + u.nombre + "? Podrá comprobar carnés de socio, apuntar compras y canjear premios.";
-  if (u.role === "staff") return "¿Quitar el rol de camarero a " + u.nombre + (nuevo === "player" ? " y darle acceso a la Zona Liga?" : "?");
+  if (u.role === "staff") return "¿Quitar el rol de camarero a " + u.nombre + (nuevo === "player" ? " y darle acceso a la Zona Liga? Si quieres que siga siendo camarero, después pulsa «Añadir también el rol de camarero»." : "?");
+  if (esCamareroExtra(u)) return "¿Quitar el acceso a la Zona Liga y el rol de camarero a " + u.nombre + "?";
   return (nuevo === "player" ? "¿Dar acceso a la Zona Liga a " : "¿Quitar el acceso a la Zona Liga a ") + u.nombre + "?";
+}
+function confirmarCamarero(u, poner) {
+  return poner
+    ? "¿Añadir también el rol de camarero a " + u.nombre + "? Seguirá siendo jugador oficial (con la Zona Liga, sus reservas y sus equipos de capitán) y además podrá usar la caja, el panel de camarero y tener tarjeta NFC."
+    : "¿Quitar el rol de camarero a " + u.nombre + "? Seguirá siendo jugador oficial.";
 }
 // </logica>
 
 let usuarios = [], perfiles = new Map(), facultades = FACULTADES;
 
 function etiquetas(caja, u, p) {
-  caja.append(el("span", ROLES[u.role] || u.role || "Cliente", "tag gris"));
+  caja.append(el("span", nombreRol(u), "tag gris"));
   if (u.socio) caja.append(el("span", "Socio nº " + numSocio(u.socioNum), "tag"));
   if (p && p.universitario === true) caja.append(el("span", "🎓 " + (p.facultad || "Universitario"), "tag uni"));
   if (u.bloqueado) caja.append(el("span", "Reservas bloqueadas", "tag mal"));
@@ -154,8 +170,8 @@ function etiquetas(caja, u, p) {
 
 // ---------- lista ----------
 function pintarLista() {
-  const n = (r) => usuarios.filter((x) => x.role === r).length;
-  $("resumen").textContent = usuarios.length + " cuentas: " + n("user") + " clientes, " + n("player") + " jugadores oficiales, " + n("staff") + " camareros, " + usuarios.filter((x) => x.socio).length + " socios.";
+  const n = (r) => usuarios.filter((x) => x.role === r).length, ambos = usuarios.filter(esCamareroExtra).length;
+  $("resumen").textContent = usuarios.length + " cuentas: " + n("user") + " clientes, " + n("player") + " jugadores oficiales, " + (n("staff") + ambos) + " camareros" + (ambos ? " (" + ambos + " también jugador" + (ambos === 1 ? "" : "es") + ")" : "") + ", " + usuarios.filter((x) => x.socio).length + " socios.";
   const lista = $("lista"), ahora = Date.now();
   lista.innerHTML = "";
   const l = usuarios.filter((u) => u.role !== "robot" && pasa(u, perfiles.get(u.id), $("filtro").value, $("buscar").value, ahora));
@@ -186,16 +202,28 @@ async function pintarFicha() {
   if (u.role === "admin" || u.role === "robot") {
     $("fRolTxt").textContent = ROLES[u.role] + ": este rol no se cambia desde aquí.";
   } else {
-    $("fRolTxt").textContent = "Cliente: reserva y juega. Jugador oficial: además ve la Zona Liga. Camarero: además usa la caja y canjea premios.";
+    $("fRolTxt").textContent = "Cliente: reserva y juega. Jugador oficial: además ve la Zona Liga. Camarero: además usa la caja y canjea premios. A un jugador oficial también le puedes añadir el rol de camarero sin que deje de ser jugador.";
     [["user", "Cliente"], ["player", "Jugador oficial"], ["staff", "Camarero"]].forEach(([k, txt]) => {
       const b = el("button", txt, "sec" + (u.role === k ? " on" : ""));
       b.type = "button";
       b.onclick = async () => {
         if (u.role === k || !confirm(confirmarRol(u, k))) return;
-        try { await updateDoc(doc(db, "users", u.id), { role: k }); u.role = k; msg("✔ Ahora es " + ROLES[k].toLowerCase() + "."); pintarFicha(); } catch (e) { msg("No se pudo cambiar: " + (e.code || e.message)); }
+        // al cambiar de rol, el rol extra de camarero se quita (solo lo tiene un jugador oficial)
+        const cambios = esCamareroExtra(u) ? { role: k, camarero: false } : { role: k };
+        try { await updateDoc(doc(db, "users", u.id), cambios); Object.assign(u, cambios); msg("✔ Ahora es " + ROLES[k].toLowerCase() + "."); pintarFicha(); } catch (e) { msg("No se pudo cambiar: " + (e.code || e.message)); }
       };
       r.append(b);
     });
+    if (u.role === "player") {
+      const poner = !esCamareroExtra(u);
+      const b = el("button", poner ? "➕ Añadir también el rol de camarero" : "✖ Quitar el rol de camarero", poner ? "sec extra" : "sec on extra");
+      b.type = "button";
+      b.onclick = async () => {
+        if (!confirm(confirmarCamarero(u, poner))) return;
+        try { await updateDoc(doc(db, "users", u.id), { camarero: poner }); u.camarero = poner; msg(poner ? "✔ Ahora es jugador oficial y camarero." : "✔ Ya no es camarero; sigue siendo jugador oficial."); pintarFicha(); } catch (e) { msg("No se pudo cambiar: " + (e.code || e.message)); }
+      };
+      r.append(b);
+    }
   }
   // socio
   const s = $("fSocio"); s.innerHTML = "";
