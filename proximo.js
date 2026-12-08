@@ -91,10 +91,11 @@ const tiempo = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60
 // y otroAntes / otroDespues dicen si la diana está ocupada justo antes de ini o justo a partir de fin.
 export function avisoEncadenado(b) {
   // si el bloqueo no cuadra con la hora del partido (la liga lo ha cambiado y aún no se ha movido), mejor no decir nada
-  if (!b || (b.ini !== b.ms && b.ini !== b.ms - 30 * 60000)) return "";
+  if (!b || b.ini < b.ms - 30 * 60000 || b.ini > b.ms) return "";
   const t = [], normal = b.ms + duracionJuego(b.cat, b.nivel);
   if (b.otroDespues && b.fin > b.ms && b.fin < normal) t.push("⏰ PARTIDA CORTA: tenéis hasta las " + hhmm(b.fin) + " para jugar (" + tiempo(b.fin - b.ms) + " en vez de " + tiempo(normal - b.ms) + "), porque a esa hora empieza otra partida en la " + b.diana + ".");
   if (b.otroAntes && b.ini === b.ms) t.push("⏰ Empezáis justo a las " + hhmm(b.ms) + ": hasta esa hora la " + b.diana + " la usa otra partida, así que no podréis calentar en ella antes.");
+  else if (b.otroAntes && b.ini > b.ms - 30 * 60000) t.push("⏰ CALENTAMIENTO CORTO: la " + b.diana + " es vuestra desde las " + hhmm(b.ini) + ", solo " + tiempo(b.ms - b.ini) + " para calentar antes del partido en vez de 30 min, porque hasta esa hora la usa otra partida.");
   return t.join(" ");
 }
 
