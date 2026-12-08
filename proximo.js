@@ -78,6 +78,26 @@ export function proximos(filas, cambios, equipos, ahora) {
   return { grupo: grupo, despues: despues, aplazados: aplazados };
 }
 
+// Tiempo de juego de cada partida (el bloqueo de la diana empieza además 30 min antes), igual que en admin-liga.html.
+function duracionJuego(cat, nivel) {
+  const bajo = Number(nivel) >= 1 && Number(nivel) <= 5;
+  return (cat === "parejas" ? (bajo ? 75 : 90) : (bajo ? 135 : 150)) * 60000;
+}
+const hhmm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+const tiempo = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? h + " h" + (m % 60 ? " " + (m % 60) : "") : m + " min"; };
+
+// Aviso para los jugadores cuando su partida va encadenada con otra en la misma diana de Sweet Dreams.
+// b = { ms, cat, nivel, ini, fin, diana, otroAntes, otroDespues }: ini y fin son lo que ocupa su bloqueo en la diana,
+// y otroAntes / otroDespues dicen si la diana está ocupada justo antes de ini o justo a partir de fin.
+export function avisoEncadenado(b) {
+  // si el bloqueo no cuadra con la hora del partido (la liga lo ha cambiado y aún no se ha movido), mejor no decir nada
+  if (!b || (b.ini !== b.ms && b.ini !== b.ms - 30 * 60000)) return "";
+  const t = [], normal = b.ms + duracionJuego(b.cat, b.nivel);
+  if (b.otroDespues && b.fin > b.ms && b.fin < normal) t.push("⏰ PARTIDA CORTA: tenéis hasta las " + hhmm(b.fin) + " para jugar (" + tiempo(b.fin - b.ms) + " en vez de " + tiempo(normal - b.ms) + "), porque a esa hora empieza otra partida en la " + b.diana + ".");
+  if (b.otroAntes && b.ini === b.ms) t.push("⏰ Empezáis justo a las " + hhmm(b.ms) + ": hasta esa hora la " + b.diana + " la usa otra partida, así que no podréis calentar en ella antes.");
+  return t.join(" ");
+}
+
 export function cuando(dia, ahora) {
   ahora = ahora || new Date();
   const a = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime();

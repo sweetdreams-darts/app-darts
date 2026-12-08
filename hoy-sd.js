@@ -24,20 +24,23 @@ function textoDia(dia) {
 const etiqueta = (cat, nivel) => (cat === "parejas" ? "Parejas" : "Equipos") + (nivel ? " N" + nivel : "");
 const durParejas = (nivel) => (Number(nivel) >= 1 && Number(nivel) <= 5 ? 75 : 90) * 60000;
 // Los encadenados se reconocen por cómo están colocados (así el aviso nunca se queda viejo).
+// Cualquier partida puede ir justo detrás de una de parejas acortada (y una misma partida puede ir detrás de una y delante de otra).
 function relaciones(lista) {
-  const rel = new Map();
+  const rel = new Map(), poner = (id, k, v) => rel.set(id, Object.assign(rel.get(id) || {}, { [k]: v }));
   for (const o of lista) {
-    if (o.categoria === "parejas") continue;
-    const p = lista.find((x) => x !== o && x.categoria === "parejas" && x.dianaId === o.dianaId && x.finMs === o.inicioMs && o.inicioMs === o.partidoMs && x.finMs < x.partidoMs + durParejas(x.nivel));
-    if (p) { rel.set(o.id, { tras: p }); rel.set(p.id, { por: o }); }
+    if (o.inicioMs !== o.partidoMs) continue;
+    const p = lista.find((x) => x !== o && x.categoria === "parejas" && x.dianaId === o.dianaId && x.finMs === o.inicioMs && x.finMs < x.partidoMs + durParejas(x.nivel));
+    if (p) { poner(o.id, "tras", p); poner(p.id, "por", o); }
   }
   return rel;
 }
+const minutos = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? h + " h" + (m % 60 ? " " + (m % 60) : "") : m + " min"; };
 function avisoDe(b, rel) {
-  const r = rel.get(b.id);
-  if (r && r.tras) return "Empieza a su hora, justo después de " + etiqueta(r.tras.categoria, r.tras.nivel) + " · " + (r.tras.local || "?") + " (que acaba a las " + hhmm(r.tras.finMs) + ")";
-  if (r && r.por) return "Debe acabar antes de las " + hhmm(b.finMs) + ": después va " + etiqueta(r.por.categoria, r.por.nivel) + " · " + (r.por.local || "?");
-  if (b.categoria === "parejas" && b.finMs < b.partidoMs + durParejas(b.nivel)) return "⚠ Acortada hasta las " + hhmm(b.finMs) + " sin online detrás";
+  const r = rel.get(b.id) || {}, t = [];
+  if (r.por) t.push("PARTIDA CORTA: " + minutos(b.finMs - b.partidoMs) + " en vez de " + minutos(durParejas(b.nivel)) + ", debe acabar a las " + hhmm(b.finMs) + ": después va " + etiqueta(r.por.categoria, r.por.nivel) + " · " + (r.por.local || "?"));
+  if (r.tras) t.push("Empieza a su hora, sin los 30 min previos, justo después de " + etiqueta(r.tras.categoria, r.tras.nivel) + " · " + (r.tras.local || "?") + " (que acaba a las " + hhmm(r.tras.finMs) + ")");
+  if (t.length) return t.join(" · ");
+  if (b.categoria === "parejas" && b.finMs < b.partidoMs + durParejas(b.nivel)) return "⚠ Acortada hasta las " + hhmm(b.finMs) + " sin ninguna partida detrás";
   return "";
 }
 const notaManual = (b) => (b.nota && !/^(Empieza a su hora|Debe terminar antes)/.test(b.nota) ? b.nota : "");
