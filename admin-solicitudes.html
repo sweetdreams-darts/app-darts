@@ -94,8 +94,9 @@ const idsSlots = (dId, iv) => { const r = []; for (let t = iv[0]; t < iv[1]; t +
 function relaciones(lista) {
   const rel = new Map();
   for (const o of lista) {
-    if (o.estado !== "activo" || o.inicioMs !== o.partidoMs) continue;
-    const p = lista.find((x) => x !== o && x.estado === "activo" && x.categoria === "parejas" && x.dianaId === o.dianaId && x.finMs === o.inicioMs && x.finMs < x.partidoMs + duracion("parejas", x.nivel));
+    if (o.estado !== "activo") continue;
+    const p = lista.find((x) => x !== o && x.estado === "activo" && x.categoria === "parejas" && x.dianaId === o.dianaId && x.finMs === o.inicioMs
+      && (x.finMs < x.partidoMs + duracion("parejas", x.nivel) || o.inicioMs > o.partidoMs - 30 * 60000));
     if (p) { rel.set(o.id, p); rel.set(p.id, o); }
   }
   return rel;
