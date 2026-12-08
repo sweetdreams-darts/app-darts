@@ -42,6 +42,7 @@ button.enlace{margin-top:6px;padding:8px;font-weight:400}
 .prox .nivel{font-size:.78rem;opacity:.8}
 .prox .equipos{margin:2px 0}
 .prox .cambio{display:block;margin-top:3px;font-size:.8rem;color:#ffe14d}
+.prox .corta{display:block;margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(255,209,102,.14);border:1px solid rgba(255,225,77,.55);color:#ffe14d;font-size:.82rem;font-weight:700}
 .prox a.sede{display:inline-block;margin-top:4px;font-size:.88rem;color:#19f2ff!important}
 .prox .despues{margin-top:10px;font-size:.84rem;opacity:.9}
 .prox .despues div{margin-top:4px}
@@ -127,7 +128,7 @@ setTimeout(function () {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, updateProfile, sendEmailVerification, reauthenticateWithCredential, EmailAuthProvider, deleteUser } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 import { getFirestore, doc, collection, getDoc, getDocs, setDoc, deleteDoc, query, where, documentId, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
-import { proximos, etiquetaNivel, cuando, fechaLarga, mapsDe, norm } from "./proximo.js";
+import { proximos, etiquetaNivel, cuando, fechaLarga, mapsDe, norm, avisoEncadenado } from "./proximo.js";
 import { montar as montarHoy } from "./hoy-sd.js";
 import { autoSocio } from "./socios.js";
 import { montarUni } from "./universitarios.js";
@@ -210,7 +211,27 @@ function tarjetaPartido(x, locales) {
   if (x.cambio && !x.extra) i.append(mk("span", x.cambio, "cambio"));
   if (x.nota) i.append(mk("span", x.nota, "cambio"));
   t.append(i);
+  // si en Sweet Dreams su partida va encadenada con otra en la misma diana, se avisa (llega un poco después)
+  avisoDiana(x).then((texto) => { if (texto) i.append(mk("span", texto, "corta")); }).catch(() => {});
   return t;
+}
+// Se deduce de los huecos ocupados de la diana (los jugadores no pueden leer los bloqueos de liga): el partido
+// empieza justo a su hora con otra partida justo antes, o acaba antes de lo normal con otra partida justo después.
+async function avisoDiana(x) {
+  if (!x.id) return "";
+  const clave = "sd_bloq_" + x.id + "_" + x.ms;
+  try { const c = JSON.parse(sessionStorage.getItem(clave) || "null"); if (c && Date.now() - c.t < 10 * 60000) return c.texto; } catch (e) {}
+  let texto = "";
+  const mios = (await getDocs(query(collection(db, "slots"), where("partidoId", "==", String(x.id))))).docs.map((d) => d.data()).filter((d) => d.tipo === "liga" && d.inicio && d.dianaId);
+  if (mios.length) {
+    const dianaId = mios[0].dianaId, ms = mios.filter((d) => d.dianaId === dianaId).map((d) => d.inicio.toMillis());
+    const ini = Math.min(...ms), fin = Math.max(...ms) + 15 * 60000;
+    const [antes, despues, diana] = await Promise.all([getDoc(doc(db, "slots", dianaId + "_" + (ini - 15 * 60000))), getDoc(doc(db, "slots", dianaId + "_" + fin)), getDoc(doc(db, "dartboards", dianaId))]);
+    const otro = (d) => d.exists() && d.data().partidoId !== String(x.id);
+    texto = avisoEncadenado({ ms: x.ms, cat: x.cat, nivel: x.nivel, ini: ini, fin: fin, diana: (diana.exists() && diana.data().nombre) || "diana", otroAntes: otro(antes), otroDespues: otro(despues) });
+  }
+  try { sessionStorage.setItem(clave, JSON.stringify({ t: Date.now(), texto: texto })); } catch (e) {}
+  return texto;
 }
 
 function pintarProximo(cuerpo, equipos, liga) {
